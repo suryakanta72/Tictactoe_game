@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Tic Tac Toe</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #1e1e2f;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    color: #fff;
+  }
+  h1 {
+    margin-bottom: 10px;
+    letter-spacing: 2px;
+  }
+  #modeSelect {
+    margin-bottom: 15px;
+    display: flex;
+    gap: 10px;
+  }
+  .mode-btn {
+    padding: 8px 16px;
+    font-size: 14px;
+    background: #2a2a3d;
+    border: 2px solid #4caf50;
+    border-radius: 6px;
+    color: #fff;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  .mode-btn.active {
+    background: #4caf50;
+  }
+  .mode-btn:hover {
+    background: #43a047;
+  }
+  #status {
+    margin-bottom: 15px;
+    font-size: 18px;
+    min-height: 26px;
+    text-align: center;
+  }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(3, 100px);
+    grid-template-rows: repeat(3, 100px);
+    gap: 6px;
+    background: #4caf50;
+    padding: 6px;
+    border-radius: 10px;
+  }
+  .cell {
+    background: #0f0f1a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 48px;
+    font-weight: bold;
+    cursor: pointer;
+    border-radius: 6px;
+    user-select: none;
+    transition: background 0.15s;
+  }
+  .cell:hover {
+    background: #1c1c2b;
+  }
+  .cell.x { color: #64b5f6; }
+  .cell.o { color: #ff5252; }
+  .cell.win {
+    background: #2e7d32;
+  }
+  #scoreboard {
+    display: flex;
+    gap: 25px;
+    margin-top: 18px;
+    font-size: 15px;
+  }
+  #restartBtn {
+    margin-top: 18px;
+    padding: 8px 20px;
+    font-size: 15px;
+    background: #4caf50;
+    border: none;
+    border-radius: 5px;
+    color: white;
+    cursor: pointer;
+  }
+  #restartBtn:hover {
+    background: #43a047;
+  }
+</style>
+</head>
+<body>
+
+  <h1>❌⭕ Tic Tac Toe</h1>
+
+  <div id="modeSelect">
+    <button class="mode-btn active" data-mode="2p">2 Player</button>
+    <button class="mode-btn" data-mode="cpu">Vs Computer</button>
+  </div>
+
+  <div id="status">Player X's turn</div>
+
+  <div id="board"></div>
+
+  <div id="scoreboard">
+    <div>X Wins: <span id="scoreX">0</span></div>
+    <div>O Wins: <span id="scoreO">0</span></div>
+    <div>Draws: <span id="scoreD">0</span></div>
+  </div>
+
+  <button id="restartBtn">Restart Round</button>
+
+<script>
+  const boardEl = document.getElementById('board');
+  const statusEl = document.getElementById('status');
+  const restartBtn = document.getElementById('restartBtn');
+  const modeButtons = document.querySelectorAll('.mode-btn');
+  const scoreXEl = document.getElementById('scoreX');
+  const scoreOEl = document.getElementById('scoreO');
+  const scoreDEl = document.getElementById('scoreD');
+
+  const winPatterns = [
+    [0,1,2], [3,4,5], [6,7,8],  // rows
+    [0,3,6], [1,4,7], [2,5,8],  // columns
+    [0,4,8], [2,4,6]           // diagonals
+  ];
+
+  let board, currentPlayer, gameActive, mode;
+  let scores = { X: 0, O: 0, D: 0 };
+
+  mode = '2p';
+
+  function initBoard() {
+    board = Array(9).fill('');
+    currentPlayer = 'X';
+    gameActive = true;
+    statusEl.textContent = `Player X's turn`;
+    renderBoard();
+  }
+
+  function renderBoard() {
+    boardEl.innerHTML = '';
+    board.forEach((val, idx) => {
+      const cell = document.createElement('div');
+      cell.classList.add('cell');
+      if (val === 'X') cell.classList.add('x');
+      if (val === 'O') cell.classList.add('o');
+      cell.textContent = val;
+      cell.addEventListener('click', () => handleCellClick(idx));
+      boardEl.appendChild(cell);
+    });
+  }
+
+  function handleCellClick(idx) {
+    if (!gameActive || board[idx] !== '') return;
+
+    makeMove(idx, currentPlayer);
+
+    const winInfo = checkWinner();
+    if (winInfo) {
+      endGame(winInfo);
+      return;
+    }
+
+    if (board.every(cell => cell !== '')) {
+      endGame(null); // draw
+      return;
+    }
+
+    currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+    statusEl.textContent = `Player ${currentPlayer}'s turn`;
+
+    if (mode === 'cpu' && currentPlayer === 'O' && gameActive) {
+      statusEl.textContent = `Computer is thinking...`;
+      setTimeout(computerMove, 500);
+    }
+  }
+
+  function makeMove(idx, player) {
+    board[idx] = player;
+    renderBoard();
+  }
+
+  function computerMove() {
+    if (!gameActive) return;
+
+    const idx = getBestMove();
+    makeMove(idx, 'O');
+
+    const winInfo = checkWinner();
+    if (winInfo) {
+      endGame(winInfo);
+      return;
+    }
+
+    if (board.every(cell => cell !== '')) {
+      endGame(null);
+      return;
+    }
+
+    currentPlayer = 'X';
+    statusEl.textContent = `Player X's turn`;
+  }
+
+  // Simple AI: win if possible, block if needed, else take center/corner/random
+  function getBestMove() {
+    // Try to win
+    for (const pattern of winPatterns) {
+      const move = tryPattern(pattern, 'O');
+      if (move !== -1) return move;
+    }
+    // Try to block player
+    for (const pattern of winPatterns) {
+      const move = tryPattern(pattern, 'X');
+      if (move !== -1) return move;
+    }
+    // Take center
+    if (board[4] === '') return 4;
+    // Take a corner
+    const corners = [0, 2, 6, 8].filter(i => board[i] === '');
+    if (corners.length) return corners[Math.floor(Math.random() * corners.length)];
+    // Take any remaining
+    const empty = board.map((v, i) => v === '' ? i : null).filter(v => v !== null);
+    return empty[Math.floor(Math.random() * empty.length)];
+  }
+
+  function tryPattern(pattern, player) {
+    const values = pattern.map(i => board[i]);
+    const emptyIdx = pattern[values.indexOf('')];
+    const countPlayer = values.filter(v => v === player).length;
+    const countEmpty = values.filter(v => v === '').length;
+    if (countPlayer === 2 && countEmpty === 1) return emptyIdx;
+    return -1;
+  }
+
+  function checkWinner() {
+    for (const pattern of winPatterns) {
+      const [a, b, c] = pattern;
+      if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+        return { winner: board[a], pattern };
+      }
+    }
+    return null;
+  }
+
+  function endGame(winInfo) {
+    gameActive = false;
+    if (winInfo) {
+      winInfo.pattern.forEach(i => {
+        const cell = boardEl.children[i];
+        cell.classList.add('win');
+      });
+      statusEl.textContent = `Player ${winInfo.winner} wins! 🎉`;
+      scores[winInfo.winner]++;
+    } else {
+      statusEl.textContent = `It's a draw!`;
+      scores.D++;
+    }
+    updateScoreboard();
+  }
+
+  function updateScoreboard() {
+    scoreXEl.textContent = scores.X;
+    scoreOEl.textContent = scores.O;
+    scoreDEl.textContent = scores.D;
+  }
+
+  restartBtn.addEventListener('click', initBoard);
+
+  modeButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      modeButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      mode = btn.dataset.mode;
+      initBoard();
+    });
+  });
+
+  initBoard();
+</script>
+
+</body>
+</html>
